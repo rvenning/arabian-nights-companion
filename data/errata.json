@@ -1,0 +1,71 @@
+{
+  "$comment": "Errata manifest. The importer applies a patch only when the source still holds the printed value; if the source already holds the corrected value it records 'already-corrected-in-source'; any other value fails the import. This makes double-application impossible.",
+  "patches": [
+    {
+      "id": "faq-117-cold",
+      "status": "official",
+      "target": { "kind": "chart-entry", "chart": 117, "roll": 7, "field": "adjective" },
+      "printed": "Cold",
+      "corrected": "Vengeful",
+      "source": "Z-Man Games FAQ v1.0, 'Errata in Book of Tales': Pg 15 paragraph 117: Change Cold to Vengeful",
+      "printing": "2009 first printing (ZMG 7031)",
+      "confidence": "high",
+      "rationale": "Chart 117 uses Matrix B, which has no 'Cold' row, so the printed entry cannot be resolved. The Book of Tales scan shows 'Cold' at 117/7."
+    },
+    {
+      "id": "faq-matrix-i-strange-honor",
+      "status": "official",
+      "target": { "kind": "matrix-cell", "matrix": "I", "adjective": "Strange", "reaction": "Honor" },
+      "printed": 1005,
+      "corrected": 1004,
+      "source": "Z-Man Games FAQ v1.0, 'Errata in Reaction Matrix': Matrix I: Strange Customs: Honor: Change 1005 to 1004",
+      "printing": "2009 first printing (ZMG 7031)",
+      "confidence": "high",
+      "rationale": "Official correction."
+    },
+    {
+      "id": "faq-matrix-i-bloodthirsty-honor",
+      "status": "official",
+      "target": { "kind": "matrix-cell", "matrix": "I", "adjective": "Bloodthirsty", "reaction": "Honor" },
+      "printed": 2058,
+      "corrected": 2059,
+      "source": "Z-Man Games FAQ v1.0, 'Errata in Reaction Matrix': Matrix I: Bloodthirsty: Honor: Change 2058 to 2059",
+      "printing": "2009 first printing (ZMG 7031); the maintainer's physical copy prints 2058 (confirmed 2026-12-09)",
+      "confidence": "high",
+      "rationale": "Official correction; the owner's copy shows the printed (uncorrected) value, so the patch applies."
+    },
+    {
+      "id": "faq-613-no-skill-matrix",
+      "status": "unconfirmed",
+      "target": { "kind": "paragraph-note", "paragraph": 613 },
+      "printed": null,
+      "corrected": "I",
+      "source": "Z-Man Games FAQ v1.0: Pg 65 613: NO SKILL: Change Matrix to I (Unconfirmed, but general agreement.)",
+      "printing": "2009 first printing (ZMG 7031)",
+      "confidence": "low",
+      "rationale": "The FAQ itself marks this unconfirmed. Not applied to data; shown as an advisory note when paragraph 613 is involved."
+    },
+    {
+      "id": "faq-2257-heading",
+      "status": "official",
+      "target": { "kind": "paragraph-note", "paragraph": 2557 },
+      "printed": 2257,
+      "corrected": 2557,
+      "source": "Z-Man Games FAQ v1.0: Pg 293 paragraph 2257: the heading of this paragraph should be 2557",
+      "printing": "2009 first printing (ZMG 7031)",
+      "confidence": "high",
+      "rationale": "Paragraph 2557 is printed with the heading 2257 on page 293. The app shows a finding note whenever 2557 (or 2257) is the result."
+    }
+  ],
+  "rewardTypos": {
+    "$comment": "Award-code typos inside story paragraphs. The app never shows story text; these are listed for the Reader in the Errata screen only.",
+    "entries": [
+      { "paragraph": 488, "page": 52, "note": "NO SKILL: reward 'S' should read 'S1'" },
+      { "paragraph": 1175, "page": 127, "note": "EBONY HORSE: missing 'you' — 'If you are not Married...'" },
+      { "paragraph": 1184, "page": 128, "note": "NO SKILL: 'Max' should read 'Min'" },
+      { "paragraph": 1210, "page": 131, "note": "WISDOM: add 'Choice of' before 'Seduction or Beloved'" },
+      { "paragraph": 1427, "page": 153, "note": "NO SKILL: add 'Use' after 'Lose Weapon'" },
+      { "paragraph": 1466, "page": 157, "note": "NO SKILL: 'Min' should read 'Max'" }
+    ]
+  }
+}

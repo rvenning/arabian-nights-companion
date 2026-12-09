@@ -1,0 +1,12 @@
+{
+  "$comment": "Every disagreement between the two chart transcriptions (BGG spreadsheet vs Universal Head v1.2) must be adjudicated here against the Book of Tales scan, or the import fails. 'value' is what the Book of Tales prints.",
+  "entries": [
+    { "chart": 15, "roll": 9, "value": { "name": "Enchanted Beast", "matrix": "J" }, "evidence": "Book of Tales p.4 (scan): '9 Enchanted Beast (J)'. Spreadsheet lists matrix I, which has no Enchanted row." },
+    { "chart": 21, "roll": 7, "value": { "name": "Flying Creatures", "matrix": "J" }, "evidence": "Book of Tales p.5: '7 Flying Creatures (J)'. Spreadsheet typo 'Flying Creatur'." },
+    { "chart": 47, "roll": 9, "value": { "name": "Flying Creatures", "matrix": "J" }, "evidence": "Book of Tales p.8: '9 Flying Creatures (J)'. Spreadsheet lists matrix I, which has no Flying row." },
+    { "chart": 56, "roll": 8, "value": { "name": "Practical Joker Enchantress", "matrix": "O" }, "evidence": "Book of Tales p.9 prints 'Practical Joker Enchantress (O)'; Universal Head abbreviates to P'Joker." },
+    { "chart": 57, "roll": 1, "value": { "name": "Needy Ne'er-do-well", "matrix": "D" }, "evidence": "Book of Tales p.9: '1 Needy Ne'er-do-well (D)'. Spreadsheet typo 'Ne'er-do-weIl'." },
+    { "chart": 75, "roll": 2, "value": { "name": "Blind Man", "matrix": "I" }, "evidence": "Book of Tales p.11: '2 Blind Man (I)'. Spreadsheet has lowercase 'i'." },
+    { "chart": 81, "roll": 11, "value": { "name": "Practical Joker Enchantress", "matrix": "O" }, "evidence": "Book of Tales p.11 prints 'Practical Joker Enchantress (O)'; Universal Head abbreviates to P'Joker." }
+  ]
+}

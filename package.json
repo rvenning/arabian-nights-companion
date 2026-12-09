@@ -1,0 +1,37 @@
+{
+  "name": "arabian-nights-companion",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Offline iPad companion for Tales of the Arabian Nights (Z-Man 2009): encounter charts, reaction matrices and Destiny Die, leaving the physical game central.",
+  "scripts": {
+    "dev": "vite --port 8145 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 8146 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "import-data": "node scripts/import-data.mjs",
+    "e2e": "playwright test",
+    "screenshots": "playwright test --project=screenshots"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@fontsource/aref-ruqaa": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/marcellus": "^5.3.1",
+    "@playwright/test": "^1.65.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
+    "@vitest/coverage-v8": "^5.1.2",
+    "exceljs": "^4.4.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-window": "^7.4.1"
+  }
+}
