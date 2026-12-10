@@ -57,6 +57,8 @@ export interface LogLine {
   playerId?: string;
   round: number;
   voided: boolean;
+  /** Set when the event no longer fits the replayed game (e.g. a turn end by someone whose turn it was not). It has no effect until repaired. */
+  invalid?: string;
 }
 
 export interface GameState {
@@ -70,6 +72,8 @@ export interface GameState {
   finalRound: { declaredBy: string; remaining: string[] } | null;
   gameOver: boolean;
   voided: Set<string>;
+  /** Events that no longer fit the game on replay, with the reason. They are kept but have no effect. */
+  invalid: Map<string, string>;
   /** Derived chronological log (including voided entries, flagged) for the History screen. */
   log: LogLine[];
 }
@@ -79,7 +83,7 @@ export const MAX_PLAYERS = 6;
 export const STARTING_SKILLS = 3;
 
 export function emptyState(): GameState {
-  return { players: {}, order: [], currentIndex: 0, round: 1, timeOfDay: 'morning', encountersThisTurn: 0, finalRound: null, gameOver: false, voided: new Set(), log: [] };
+  return { players: {}, order: [], currentIndex: 0, round: 1, timeOfDay: 'morning', encountersThisTurn: 0, finalRound: null, gameOver: false, voided: new Set(), invalid: new Map(), log: [] };
 }
 
 export function currentPlayerId(s: GameState): string | undefined {
@@ -134,40 +138,96 @@ export function fold(events: GameEvent[]): GameState {
   s.voided = voidedSet(events);
   for (const e of events) {
     const isVoid = s.voided.has(e.id);
-    if (e.type !== 'eventVoided') s.log.push({ eventId: e.id, at: e.at, type: e.type, playerId: 'playerId' in e ? e.playerId : undefined, round: s.round, voided: isVoid });
+    const line: LogLine | null =
+      e.type === 'eventVoided'
+        ? null
+        : { eventId: e.id, at: e.at, type: e.type, playerId: e.type === 'encounterRecorded' ? e.record.playerId : 'playerId' in e ? e.playerId : undefined, round: s.round, voided: isVoid };
+    if (line) s.log.push(line);
     if (isVoid || e.type === 'eventVoided') continue;
+    const problem = replayProblem(s, e);
+    if (problem) {
+      s.invalid.set(e.id, problem);
+      if (line) line.invalid = problem;
+      continue;
+    }
     applyEvent(s, e);
   }
   return s;
 }
 
+/** Why an event cannot apply to the game as replayed so far, or null if it fits. */
+function replayProblem(s: GameState, e: GameEvent): string | null {
+  const cur = currentPlayerId(s);
+  const name = (id: string) => s.players[id]?.name ?? id;
+  switch (e.type) {
+    case 'turnEnded':
+    case 'turnSkipped':
+      if (s.gameOver) return 'the game was already over';
+      if (e.playerId !== cur) return `it was ${cur ? name(cur) : 'nobody'}'s turn, not ${name(e.playerId)}'s`;
+      return null;
+    case 'encounterRecorded':
+    case 'cityCardPlayed':
+    case 'pursuitChecked':
+      return s.gameOver ? 'the game was already over' : null;
+    case 'currentPlayerSet':
+      if (s.gameOver) return 'the game was already over';
+      if (s.finalRound && !s.finalRound.remaining.includes(e.playerId)) return `${name(e.playerId)} has already had a final turn`;
+      return null;
+    case 'victoryDeclared': {
+      if (s.finalRound) return 'victory had already been declared';
+      if (e.playerId !== cur) return `it was not ${name(e.playerId)}'s turn`;
+      const why = victoryBlockers(s.players[e.playerId]);
+      return why.length ? why.join('; ') : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Statuses the companion tracks that forbid winning (status cards: Envious, Sex-Changed). */
+export function victoryBlockers(p: Pick<Player, 'conditions'> | undefined): string[] {
+  if (!p) return ['unknown player'];
+  const out: string[] = [];
+  if (p.conditions.envious) out.push('you cannot win while Envious');
+  if (p.conditions.sexChanged) out.push('you cannot win while Sex-Changed');
+  return out;
+}
+
+/** Move to the next seat that takes a turn. In the final round only players still owed a last turn are eligible. */
 function advance(s: GameState, fromId: string) {
   const n = s.order.length;
   if (!n) return;
   let i = s.order.indexOf(fromId);
   if (i < 0) i = s.currentIndex;
-  if (s.finalRound) {
-    s.finalRound.remaining = s.finalRound.remaining.filter((id) => id !== fromId);
+  const finish = (id: string) => {
+    if (!s.finalRound) return;
+    s.finalRound.remaining = s.finalRound.remaining.filter((x) => x !== id);
     if (s.finalRound.remaining.length === 0) s.gameOver = true;
-  }
-  for (let step = 0; step < n; step++) {
+  };
+  finish(fromId);
+  s.encountersThisTurn = 0;
+  if (s.gameOver) return;
+  // Each seat's skip is consumed at most once, so after one full circuit someone can always play.
+  for (let step = 0; step < 2 * n + 1; step++) {
     i = (i + 1) % n;
     if (i === 0) s.round += 1;
     const id = s.order[i]!;
+    if (s.finalRound && !s.finalRound.remaining.includes(id)) continue;
     const p = s.players[id]!;
     if (p.skipNextTurn) {
       p.skipNextTurn = false;
       s.log.push({ eventId: `auto-${id}-${s.round}-${s.log.length}`, at: 0, type: 'autoSkipped', playerId: id, round: s.round, voided: false });
-      if (s.finalRound) {
-        s.finalRound.remaining = s.finalRound.remaining.filter((x) => x !== id);
-        if (s.finalRound.remaining.length === 0) s.gameOver = true;
+      finish(id);
+      if (s.gameOver) {
+        s.currentIndex = i;
+        return;
       }
       continue;
     }
-    break;
+    s.currentIndex = i;
+    return;
   }
   s.currentIndex = i;
-  s.encountersThisTurn = 0;
 }
 
 function applyEvent(s: GameState, e: GameEvent) {
@@ -221,9 +281,11 @@ function applyEvent(s: GameState, e: GameEvent) {
     }
     case 'orderChanged': {
       const cur = currentPlayerId(s);
-      if (e.order.length !== s.order.length || !e.order.every((id) => s.players[id])) throw new Error('Turn order must contain every player once');
+      const same = [...e.order].sort().join('\u0000') === [...s.order].sort().join('\u0000');
+      if (e.order.length !== s.order.length || new Set(e.order).size !== e.order.length || !same) throw new Error('Turn order must contain every player once');
       s.order = [...e.order];
       s.currentIndex = cur ? s.order.indexOf(cur) : 0;
+      if (s.currentIndex < 0) throw new Error('Turn order lost the current player');
       break;
     }
     case 'timeOfDaySet':

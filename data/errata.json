@@ -61,7 +61,7 @@
     "$comment": "Award-code typos inside story paragraphs. The app never shows story text; these are listed for the Reader in the Errata screen only.",
     "entries": [
       { "paragraph": 488, "page": 52, "note": "NO SKILL: reward 'S' should read 'S1'" },
-      { "paragraph": 1175, "page": 127, "note": "EBONY HORSE: missing 'you' — 'If you are not Married...'" },
+      { "paragraph": 1175, "page": 127, "note": "EBONY HORSE: a word is missing from the condition about being Married; it applies to you" },
       { "paragraph": 1184, "page": 128, "note": "NO SKILL: 'Max' should read 'Min'" },
       { "paragraph": 1210, "page": 131, "note": "WISDOM: add 'Choice of' before 'Seduction or Beloved'" },
       { "paragraph": 1427, "page": 153, "note": "NO SKILL: add 'Use' after 'Lose Weapon'" },

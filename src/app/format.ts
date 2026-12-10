@@ -39,15 +39,19 @@ export function recordSummary(r: EncounterRecord): string {
   return parts.join(' · ');
 }
 
-export function recordHow(r: EncounterRecord): string {
+/**
+ * How an encounter was resolved. Without reveal, base and paragraph numbers are left out: with
+ * the subject and reaction, they would teach the table the Reaction Matrix (Matrix Reader only).
+ */
+export function recordHow(r: EncounterRecord, reveal = true): string {
   const bits: string[] = [];
   if (r.calc) bits.push(`d6 ${r.calc.die} + space ${r.calc.terrainModifier} + Destiny ${r.calc.destinyBonus} = ${r.calc.total}${r.calc.capped ? ' (counts as 12)' : ''}`);
   if (r.fatedEntry) bits.push(`Fated: entry ${r.fatedEntry} chosen`);
   if (r.tableDie) bits.push(`status die ${r.tableDie}`);
-  if (r.rejected?.length) bits.push(`Determined: rejected ${r.rejected.map((x) => `${x.reaction} (${x.paragraph})`).join(', ')}`);
+  if (r.rejected?.length) bits.push(`Determined: rejected ${r.rejected.map((x) => (reveal ? `${x.reaction} (${x.paragraph})` : x.reaction)).join(', ')}`);
   if (r.finalVia === 'master') bits.push(`Master skill (${r.master?.usable.join(', ')}), no roll`);
   if (r.base !== undefined && r.destinyFace !== undefined) {
-    bits.push(`base ${r.base}, Destiny Die ${faceSymbol(r.destinyFace)}`);
+    bits.push(reveal ? `base ${r.base}, Destiny Die ${faceSymbol(r.destinyFace)}` : `Destiny Die ${faceSymbol(r.destinyFace)}`);
     if (r.rerollFace !== undefined) bits.push(`Respected re-roll ${faceSymbol(r.rerollFace)}`);
   }
   if (r.override) bits.push('table override');
@@ -55,15 +59,16 @@ export function recordHow(r: EncounterRecord): string {
 }
 
 /** One line of history. Never includes story text: only what the table did. */
-export function describeEvent(e: GameEvent, game: GameState): { who?: string; text: string; paragraph?: number; detail?: string } {
+export function describeEvent(e: GameEvent, game: GameState, reveal = true): { who?: string; text: string; paragraph?: number; detail?: string } {
   const who = 'playerId' in e ? playerName(game, e.playerId) : undefined;
   switch (e.type) {
     case 'gameStarted':
       return { text: `A new tale begins: ${e.players.map((p) => `${p.name} as ${characterInfo(p.character).name}`).join(', ')}` };
     case 'encounterRecorded': {
       const r = e.record;
-      const follow = r.followUps.length ? `sent on to ${r.followUps.join(', then ')}` : '';
-      return { who: playerName(game, r.playerId), text: recordSummary(r), paragraph: r.final, detail: [recordHow(r), follow].filter(Boolean).join(' · ') };
+      const n = r.followUps.length;
+      const follow = !n ? '' : reveal ? `sent on to ${r.followUps.join(', then ')}` : `sent on to ${n} more paragraph${n === 1 ? '' : 's'}`;
+      return { who: playerName(game, r.playerId), text: recordSummary(r), paragraph: reveal ? r.final : undefined, detail: [recordHow(r, reveal), follow].filter(Boolean).join(' · ') };
     }
     case 'destinySet':
       return { who, text: `Destiny Points ${e.from} → ${e.to}` };
@@ -123,6 +128,11 @@ export function explainCityResult(text: string, skills: string[]): string {
       if ((m = p.match(/^S(\d)$/))) return `Gain ${m[1]} Story Point${m[1] === '1' ? '' : 's'}`;
       if ((m = p.match(/^W\+(\d) \(max (\w+)\)$/))) return `Gain ${m[1]} Wealth level${m[1] === '1' ? '' : 's'}, up to ${m[2]}`;
       if ((m = p.match(/^(\d+) treasures?$/))) return `Gain ${m[1]} treasure`;
+      // Wording corrected from the printed card (data/city-corrections.json).
+      if (p === 'gain any 1 status') return 'Gain any one status';
+      if (p === 'improve 1 Talent to Master') return 'Improve one of your Talent skills to Master';
+      if (p === 'lose any statuses you wish') return 'Lose any statuses you wish';
+      // Spreadsheet shorthand on cards not yet checked against a picture of the card.
       if (p === 'gain any skill' || p === 'gain any status' || p === 'lose any status' || p === 'Upgrade any skill') return p[0]!.toUpperCase() + p.slice(1);
       const skill = SKILL_SHORT[p] ?? (skills.includes(p) ? p : null);
       if (skill) return `Gain the skill ${skill}`;

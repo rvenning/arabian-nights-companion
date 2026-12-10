@@ -72,7 +72,11 @@ function PlayerForm({ player, endTurn }: { player: Player; endTurn: boolean }) {
     store.go('table');
   };
   const makeCurrent = () => {
-    store.push({ type: 'currentPlayerSet', playerId: player.id });
+    const err = store.push({ type: 'currentPlayerSet', playerId: player.id });
+    if (err) {
+      store.toast(`Cannot move the turn: ${err}`);
+      return;
+    }
     store.go('table');
   };
   const setLevel = (sk: string, l: Level) =>
@@ -185,7 +189,9 @@ function PlayerForm({ player, endTurn }: { player: Player; endTurn: boolean }) {
               Save without ending the turn
             </button>
           ) : (
-            !isCurrent && (
+            !isCurrent &&
+            !app.game.gameOver &&
+            (!app.game.finalRound || app.game.finalRound.remaining.includes(player.id)) && (
               <button class="btn btn-block" onClick={makeCurrent} data-testid="make-current">
                 Make it {player.name}'s turn
               </button>

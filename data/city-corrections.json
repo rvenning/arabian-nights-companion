@@ -1,0 +1,29 @@
+{
+  "$comment": "Wording of city card results, corrected from a picture of the printed card. The spreadsheet's shorthand loses the scope of some awards. Like the errata, a correction applies only when the source still holds the expected shorthand; anything else fails the import. Do not extend a correction to other cards without a picture of that card.",
+  "corrections": [
+    {
+      "id": "rules-p9-bantus-1",
+      "card": "Bantus",
+      "face": 1,
+      "sourceText": "gain any status",
+      "corrected": "gain any 1 status",
+      "evidence": "Rulebook (Z-Man 2009), printed page 9: the City Encounter card pictured is Bantus; result 1 reads 'Gain any 1 Status'."
+    },
+    {
+      "id": "rules-p9-bantus-3",
+      "card": "Bantus",
+      "face": 3,
+      "sourceText": "Upgrade any skill",
+      "corrected": "improve 1 Talent to Master",
+      "evidence": "Rulebook (Z-Man 2009), printed page 9: Bantus result 3 reads 'Improve 1 Talent to Master skill'."
+    },
+    {
+      "id": "rules-p9-bantus-5",
+      "card": "Bantus",
+      "face": 5,
+      "sourceText": "lose any status",
+      "corrected": "lose any statuses you wish",
+      "evidence": "Rulebook (Z-Man 2009), printed page 9: Bantus result 5 reads 'Lose any Statuses you wish'."
+    }
+  ]
+}

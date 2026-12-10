@@ -61,6 +61,9 @@ test.describe('the rulebook worked example (p.10)', () => {
     await expect(page.getByTestId('toast')).toContainText('704');
     await page.getByTestId('open-history').click();
     await expect(page.getByTestId('history-list')).toContainText('Terrible Storm');
+    // Paragraph numbers stay hidden until the Reader asks (they would teach the matrix).
+    await expect(page.getByTestId('history-list')).not.toContainText('704');
+    await page.getByTestId('show-paragraphs').click();
     await expect(page.getByTestId('history-list')).toContainText('704');
   });
 
@@ -253,6 +256,8 @@ test.describe('city cards and direct paths', () => {
     await page.getByTestId('follow-pad-go').click();
     await page.getByTestId('finish-encounter').click();
     await page.getByTestId('open-history').click();
+    await expect(page.getByTestId('history-list')).toContainText('sent on to 1 more paragraph');
+    await page.getByTestId('show-paragraphs').click();
     await expect(page.getByTestId('history-list')).toContainText('sent on to 1234');
   });
 });

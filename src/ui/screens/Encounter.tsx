@@ -10,7 +10,7 @@ import { currentSex } from '../../engine/encounter';
 import type { EncounterSource, Route } from '../../engine/encounter';
 import { readers } from '../../engine/game';
 import { buildRecord } from '../../engine/record';
-import { DRAFT_ORDER, evaluate, rejectWithDetermined, rerollWithRespected } from '../../engine/wizard';
+import { DRAFT_ORDER, enterRespectedReroll, evaluate, rejectWithDetermined, removeRespectedReroll, rerollWithRespected } from '../../engine/wizard';
 import type { EncounterDraft, Evaluation } from '../../engine/wizard';
 import type { Conditions, DiceMode, MatrixId, Player, Terrain, TimeOfDay } from '../../engine/types';
 import { Arch, Divider, Emblem, SourceIcon } from '../components/Art';
@@ -45,7 +45,7 @@ const STEPS: { key: string; label: string; matches: Evaluation['step'][] }[] = [
   { key: 'source', label: 'Encounter', matches: ['source'] },
   { key: 'roll', label: 'Roll', matches: ['chartRoll', 'tableRoll', 'pursuitEscaped'] },
   { key: 'reaction', label: 'Reaction', matches: ['reaction'] },
-  { key: 'destiny', label: 'Destiny', matches: ['readerCheck', 'masterChoice', 'destiny'] },
+  { key: 'destiny', label: 'Destiny', matches: ['readerCheck', 'masterChoice', 'destiny', 'respectedReroll'] },
   { key: 'result', label: 'Paragraph', matches: ['result'] },
 ];
 
@@ -141,6 +141,8 @@ function StepView({ ev, draft, player }: { ev: Evaluation; draft: Draft; player:
       return <MasterChoice ev={ev} player={player} />;
     case 'destiny':
       return <DestinyStep ev={ev} draft={draft} />;
+    case 'respectedReroll':
+      return <RespectedRerollStep ev={ev} draft={draft} />;
     case 'result':
       return <ResultStep ev={ev} draft={draft} player={player} />;
   }
@@ -403,13 +405,14 @@ function ChartRollStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pl
   const dp = draft.destinyPoints ?? player.destiny;
   const bonus = dp >= 5 ? 2 : dp >= 3 ? 1 : 0;
   const nounChoice = route.nounOptions.length > 1 && !route.noun;
+  const nounMissing = nounChoice && draft.noun === undefined;
 
   return (
     <div class="two-col">
       <section class="panel">
         <RouteHeading route={route} ev={ev} />
         <h2>Roll on the encounter chart</h2>
-        {nounChoice && <NounPicker options={route.nounOptions} value={draft.noun ?? null} />}
+        {nounChoice && <NounPicker options={route.nounOptions} value={draft.noun} />}
         <div class="field">
           <span class="field-label">Number in the gem or city icon of your space (0 if none)</span>
           <Segmented<number> label="Gem or city number" value={tm} options={[0, 1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n), testid: `gem-${n}` }))} onChange={(n) => store.updateDraft({ terrainModifier: n, destinyPoints: dp, fated: draft.fated })} />
@@ -432,7 +435,7 @@ function ChartRollStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pl
             <h3>The other traveller picks an entry</h3>
             <div class="entry-grid">
               {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                <button class="face-btn" onClick={() => store.updateDraft({ fatedEntry: n })} data-testid={`entry-${n}`}>
+                <button class="face-btn" disabled={nounMissing} onClick={() => store.updateDraft({ fatedEntry: n })} data-testid={`entry-${n}`}>
                   {n}
                 </button>
               ))}
@@ -445,7 +448,7 @@ function ChartRollStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pl
               value={draft.die}
               mode={mode}
               onMode={setMode}
-              disabled={tm === undefined ? 'Choose the gem or city number first.' : undefined}
+              disabled={nounMissing ? 'Choose which card it was first.' : tm === undefined ? 'Choose the gem or city number first.' : undefined}
               onValue={(v, m) => store.updateDraft({ die: v, modes: { chartDie: m } })}
             />
           </>
@@ -455,17 +458,22 @@ function ChartRollStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pl
   );
 }
 
-function NounPicker({ options, value }: { options: string[]; value: string | null }) {
+/** Shared character charts: the card drawn says who is met, and their sex decides Court. */
+function NounPicker({ options, value }: { options: string[]; value: string | null | undefined }) {
   return (
-    <div class="field">
+    <div class="field" role="group" aria-label="Which card was it?">
       <span class="field-label">This chart is shared. Which card was it?</span>
       <div class="chip-row">
         {options.map((n) => (
-          <button class={`chip ${value === n ? 'on' : ''}`} aria-pressed={value === n} onClick={() => store.updateDraft({ noun: n })}>
+          <button class={`chip ${value === n ? 'on' : ''}`} aria-pressed={value === n} onClick={() => store.updateDraft({ noun: n })} data-testid={`noun-${n}`}>
             <span class="chip-tick" aria-hidden="true" />
             {n}
           </button>
         ))}
+        <button class={`chip ${value === null ? 'on' : ''}`} aria-pressed={value === null} onClick={() => store.updateDraft({ noun: null })} data-testid="noun-unknown">
+          <span class="chip-tick" aria-hidden="true" />
+          Not stated
+        </button>
       </div>
     </div>
   );
@@ -508,7 +516,7 @@ function ReactionStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pla
           {s.origin} · Reaction Matrix <b>{s.matrix}</b>
           {draft.fated ? '' : ''}
         </p>
-        {nounChoice && <NounPicker options={route.nounOptions} value={draft.noun ?? null} />}
+        {nounChoice && <NounPicker options={route.nounOptions} value={draft.noun} />}
         <p class="hint">
           At the table, {playerName(app.game, roles.matrixReader)} would look this up on the Reaction Matrix. Choose how {player.name} reacts.
         </p>
@@ -566,8 +574,11 @@ function ReactionStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; pla
 function ReaderCheck({ ev, player }: { ev: Evaluation; player: Player }) {
   const app = useApp();
   const roles = readers(app.game, player.id);
-  const [phase, setPhase] = useState<'handover' | 'check' | 'handback'>('handover');
-  const [marks, setMarks] = useState<number[]>([]);
+  // Kept in the store so a reload restores the same screen and the Reader's marks.
+  const reader = app.encounter?.reader ?? { phase: 'handover' as const, marks: [] };
+  const { phase, marks } = reader;
+  const setPhase = (p: typeof phase) => store.setReader({ phase: p, marks });
+  const setMarks = (f: (m: number[]) => number[]) => store.setReader({ phase, marks: f(marks) });
   const readerName = playerName(app.game, roles.reader);
   const usable = ev.master!.usable;
 
@@ -679,6 +690,28 @@ function DestinyStep({ ev, draft }: { ev: Evaluation; draft: Draft }) {
   );
 }
 
+/** The Respected re-roll was made but its face is not entered (after Back). It stands once entered. */
+function RespectedRerollStep({ ev, draft }: { ev: Evaluation; draft: Draft }) {
+  const [mode, setMode] = useMode('reroll', draft);
+  return (
+    <div class="two-col">
+      <section class="panel subject-panel">
+        <p class="subject-kicker">Respected</p>
+        <h2 class="subject-name">Enter the re-roll</h2>
+        <p>
+          {ev.subject?.label}, {draft.reaction}. The Respected re-roll has been used for this paragraph, and the second roll stands. Enter the face of that second roll.
+        </p>
+        <button class="btn" onClick={() => store.replaceDraft(removeRespectedReroll(draft))} data-testid="remove-reroll">
+          Correction: Respected was not used
+        </button>
+      </section>
+      <section class="panel">
+        <DestinyInput label="Respected re-roll" value={undefined} mode={mode} onMode={setMode} onValue={(f, m) => store.replaceDraft(enterRespectedReroll(draft, f, m))} />
+      </section>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ result
 function ResultStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; player: Player }) {
   const app = useApp();
@@ -687,14 +720,23 @@ function ResultStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; playe
   const [adding, setAdding] = useState(false);
   const [rerollMode, setRerollMode] = useState<DiceMode>(app.settings.diceMode);
   const [showReroll, setShowReroll] = useState(false);
+  const [fixReroll, setFixReroll] = useState(false);
   useEffect(() => {
     playReveal();
-  }, [ev.final]);
+    setShowReroll(false);
+    setFixReroll(false);
+  }, [ev.final, draft.rerollFace]);
 
   const finish = (next: 'table' | 'player') => {
     const record = buildRecord(player.id, draft, ev, enc.followUps);
-    store.finishEncounter(record, next);
-    store.toast(`Recorded: paragraph ${ev.final}`);
+    const err = store.finishEncounter(record, next);
+    store.toast(err ? `Not recorded: ${err}` : `Recorded: paragraph ${ev.final}`);
+  };
+  /** Anything that replaces the award also drops the paragraphs it sent the Reader on to. */
+  const replaceAward = (draftNext: Draft) => {
+    const had = enc.followUps.length;
+    store.replaceDraft(draftNext);
+    if (had) store.toast(`Follow-up paragraphs cleared: they belonged to paragraph ${ev.final}`);
   };
 
   let how = '';
@@ -728,7 +770,7 @@ function ResultStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; playe
       </section>
 
       <section class="result-side">
-        {(ev.canRespected || ev.canDetermined) && (
+        {(ev.canRespected || ev.canDetermined || ev.determinedBlocked || draft.respectedUsed) && (
           <div class="panel">
             <h3>Statuses</h3>
             {ev.canRespected && !showReroll && (
@@ -736,11 +778,35 @@ function ResultStep({ ev, draft, player }: { ev: Evaluation; draft: Draft; playe
                 Respected: re-roll the Destiny Die
               </button>
             )}
-            {showReroll && <DestinyInput label="Respected re-roll" value={undefined} mode={rerollMode} onMode={setRerollMode} onValue={(f, m) => store.replaceDraft(rerollWithRespected(draft, ev, f, m))} />}
+            {ev.canRespected && showReroll && (
+              <DestinyInput label="Respected re-roll" value={undefined} mode={rerollMode} onMode={setRerollMode} onValue={(f, m) => replaceAward(rerollWithRespected(draft, ev, f, m))} />
+            )}
+            {draft.respectedUsed && ev.finalVia === 'reroll' && (
+              <>
+                <p class="hint">Respected used: the second roll stands.</p>
+                {fixReroll ? (
+                  <DestinyInput label="Correct the re-roll entry" value={undefined} mode={rerollMode} onMode={setRerollMode} onValue={(f, m) => replaceAward(enterRespectedReroll(draft, f, m))} />
+                ) : (
+                  <div class="choice-row">
+                    <button class="btn btn-small" onClick={() => setFixReroll(true)} data-testid="fix-reroll">
+                      Correct the re-roll entry
+                    </button>
+                    <button class="btn btn-small" onClick={() => replaceAward(removeRespectedReroll(draft))} data-testid="remove-reroll">
+                      Respected was not used
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
             {ev.canDetermined && (
-              <button class="btn btn-block" onClick={() => store.replaceDraft(rejectWithDetermined(draft, ev))} data-testid="determined">
+              <button class="btn btn-block" onClick={() => replaceAward(rejectWithDetermined(draft, ev))} data-testid="determined">
                 Determined: reject this paragraph and react again
               </button>
+            )}
+            {ev.determinedBlocked && (
+              <p class="hint" data-testid="determined-blocked">
+                {ev.determinedBlocked}
+              </p>
             )}
           </div>
         )}

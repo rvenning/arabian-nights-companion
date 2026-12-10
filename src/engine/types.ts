@@ -62,6 +62,8 @@ export interface Dataset {
   cards: { character: CharacterCard[]; terrain: TerrainCard[]; city: CityCard[] };
   placesOfPower: PlaceOfPower[];
   errata: { patches: ErrataPatch[]; log: { id: string; outcome: string }[]; rewardTypos: { paragraph: number; page: number; note: string }[] };
+  /** City card wording corrected from pictures of the printed cards (data/city-corrections.json). */
+  cityCorrections: { id: string; card: string; face: number; sourceText: string; corrected: string; evidence: string; outcome?: string }[];
 }
 
 /**

@@ -175,7 +175,9 @@ export function readMap(wb) {
  */
 export function readUniversalHeadCharts(sourceDir) {
   const pdf = path.join(sourceDir, UH_PDF);
-  const text = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'latin1' });
+  // Pin the output encoding: pdftotext's default differs between Xpdf and Poppler builds, and
+  // curly quotes then decode differently. ASCII7 turns them into plain apostrophes everywhere.
+  const text = execFileSync('pdftotext', ['-enc', 'ASCII7', '-layout', pdf, '-'], { encoding: 'latin1' });
   const lines = text.split(/\r?\n/);
   const charts = new Map();
   let header = null;

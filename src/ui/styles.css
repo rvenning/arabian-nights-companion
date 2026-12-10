@@ -2035,3 +2035,34 @@ html.reduced-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* ---- audit fixes: hidden numbers, flagged history lines, victory checklist ---- */
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recent-head h3 {
+  margin: 0;
+}
+.recent-head .btn {
+  min-height: 44px;
+}
+.hist.invalid {
+  border-left: 3px solid var(--ruby);
+}
+.hist-invalid {
+  color: #ffb3c0 !important;
+  font-style: italic;
+}
+.checklist {
+  margin: 8px 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+}
+.filter-row .toggle,
+.filter-row > button:last-child {
+  margin-left: auto;
+}

@@ -70,7 +70,9 @@ describe('every chart entry and reaction resolves to base ± 1', () => {
   it('holds for all 115 charts × 12 entries × every reaction × every face', () => {
     let checked = 0;
     for (const chart of dataset.charts) for (let die = 1; die <= 6; die++) for (const tm of [0, 6]) {
-      const d0: EncounterDraft = { source: { kind: 'chart', chart: chart.id }, terrainModifier: tm, destinyPoints: 0, die };
+      // Shared character charts need the card drawn (the noun) before rolling.
+      const noun = (chart.characterNouns?.length ?? 0) > 1 ? { noun: chart.characterNouns![0]! } : {};
+      const d0: EncounterDraft = { source: { kind: 'chart', chart: chart.id }, ...noun, terrainModifier: tm, destinyPoints: 0, die };
       const ev0 = evaluate(d0, pv());
       expect(ev0.step, `chart ${chart.id}`).toBe('reaction');
       for (const o of ev0.menu!.options) {

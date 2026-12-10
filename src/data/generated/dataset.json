@@ -12657,7 +12657,7 @@
     "chart": 8,
     "results": [
      {
-      "text": "gain any status",
+      "text": "gain any 1 status",
       "encounter": null
      },
      {
@@ -12665,7 +12665,7 @@
       "encounter": null
      },
      {
-      "text": "Upgrade any skill",
+      "text": "improve 1 Talent to Master",
       "encounter": null
      },
      {
@@ -12677,7 +12677,7 @@
       }
      },
      {
-      "text": "lose any status",
+      "text": "lose any statuses you wish",
       "encounter": null
      },
      {
@@ -13648,7 +13648,7 @@
    {
     "paragraph": 1175,
     "page": 127,
-    "note": "EBONY HORSE: missing 'you' — 'If you are not Married...'"
+    "note": "EBONY HORSE: a word is missing from the condition about being Married; it applies to you"
    },
    {
     "paragraph": 1184,
@@ -13671,5 +13671,34 @@
     "note": "NO SKILL: 'Min' should read 'Max'"
    }
   ]
- }
+ },
+ "cityCorrections": [
+  {
+   "id": "rules-p9-bantus-1",
+   "card": "Bantus",
+   "face": 1,
+   "sourceText": "gain any status",
+   "corrected": "gain any 1 status",
+   "evidence": "Rulebook (Z-Man 2009), printed page 9: the City Encounter card pictured is Bantus; result 1 reads 'Gain any 1 Status'.",
+   "outcome": "applied"
+  },
+  {
+   "id": "rules-p9-bantus-3",
+   "card": "Bantus",
+   "face": 3,
+   "sourceText": "Upgrade any skill",
+   "corrected": "improve 1 Talent to Master",
+   "evidence": "Rulebook (Z-Man 2009), printed page 9: Bantus result 3 reads 'Improve 1 Talent to Master skill'.",
+   "outcome": "applied"
+  },
+  {
+   "id": "rules-p9-bantus-5",
+   "card": "Bantus",
+   "face": 5,
+   "sourceText": "lose any status",
+   "corrected": "lose any statuses you wish",
+   "evidence": "Rulebook (Z-Man 2009), printed page 9: Bantus result 5 reads 'Lose any Statuses you wish'.",
+   "outcome": "applied"
+  }
+ ]
 }

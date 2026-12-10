@@ -128,4 +128,5 @@ describe('dataset fingerprint', () => {
     expect(hex.slice(0, 16)).toBe(FINGERPRINT);
   });
 });
-const FINGERPRINT = '882b9fb7b63e64da';
+// Changed deliberately: Bantus results 1, 3 and 5 corrected from the printed card (rulebook p.9).
+const FINGERPRINT = '438b647374c23feb';

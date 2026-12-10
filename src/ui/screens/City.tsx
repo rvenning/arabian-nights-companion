@@ -16,21 +16,30 @@ export function City() {
   const app = useApp();
   const cur = currentPlayerId(app.game)!;
   const p = app.game.players[cur]!;
-  const [card, setCard] = useState<string | null>(null);
-  const [die, setDie] = useState<number | undefined>();
   const [mode, setMode] = useState<DiceMode>(app.settings.diceMode);
+  // The card and its roll live in the store, so a reload shows the same award instead of offering a second die.
+  const play = app.cityPlay ?? null;
+  const rolled = play?.eventId ? app.events.find((e) => e.id === play.eventId && !app.game.voided.has(e.id)) : undefined;
+  const die = rolled?.type === 'cityCardPlayed' ? rolled.die : undefined;
+  const card = play?.card ?? null;
   const c = dataset.cards.city.find((x) => x.name === card);
   const result = c && die ? c.results[die - 1] : undefined;
+  const over = app.game.gameOver;
 
   const roll = (v: number, m: DiceMode) => {
-    setDie(v);
     const r = c!.results[v - 1]!;
-    store.push({ type: 'cityCardPlayed', playerId: cur, card: c!.name, die: v, mode: m, result: r.text });
+    const err = store.rollCityCard({ type: 'cityCardPlayed', playerId: cur, card: c!.name, die: v, mode: m, result: r.text });
+    if (err) store.toast(`Not recorded: ${err}`);
   };
 
   return (
     <main class="city">
-      <ScreenHeader title="Play a city card" subtitle={`${p.name}, in the city named on the card`} onBack={() => store.go('table')} backLabel="Table" />
+      <ScreenHeader title="Play a city card" subtitle={`${p.name}, in the city named on the card`} onBack={() => store.finishCityCard('table')} backLabel="Table" />
+      {over && (
+        <p class="banner banner-gold" role="status">
+          The game is over: no more city cards can be played.
+        </p>
+      )}
       <div class="two-col">
         <section class="panel">
           <h2>Which city card?</h2>
@@ -39,11 +48,8 @@ export function City() {
               <button
                 class={`tile ${card === x.name ? 'on' : ''}`}
                 aria-pressed={card === x.name}
-                disabled={!!die}
-                onClick={() => {
-                  setCard(x.name);
-                  setDie(undefined);
-                }}
+                disabled={!!die || over}
+                onClick={() => store.chooseCityCard(x.name)}
                 data-testid={`city-${x.name}`}
               >
                 <span class="tile-name">{x.name}</span>
@@ -55,7 +61,7 @@ export function City() {
           {!c ? (
             <p class="hint">Choose the card first.</p>
           ) : !result ? (
-            <D6Input label={`${c.name}: city die`} value={die} mode={mode} onMode={setMode} onValue={roll} />
+            <D6Input label={`${c.name}: city die`} value={die} mode={mode} onMode={setMode} onValue={roll} disabled={over ? 'The game is over.' : undefined} />
           ) : (
             <div class="city-result" data-testid="city-result">
               <p class="subject-kicker">
@@ -65,11 +71,11 @@ export function City() {
               <p class="hint">On the card: {result.text}</p>
               <div class="choice-row">
                 {result.encounter && (
-                  <button class="btn btn-primary btn-large" onClick={() => store.beginEncounter({ source: toSource(result.encounter!), destinyPoints: p.destiny })} data-testid="city-encounter">
+                  <button class="btn btn-primary btn-large" disabled={over} onClick={() => store.beginEncounter({ source: toSource(result.encounter!), destinyPoints: p.destiny })} data-testid="city-encounter">
                     Have this encounter
                   </button>
                 )}
-                <button class="btn btn-large" onClick={() => store.go('table')}>
+                <button class="btn btn-large" onClick={() => store.finishCityCard('table')} data-testid="city-done">
                   Back to the table
                 </button>
               </div>

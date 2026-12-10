@@ -2,7 +2,8 @@ import { useApp } from '../../app/hooks';
 import { CONDITION_INFO, TIME_LABEL, TIME_ORDER, describeEvent, playerName } from '../../app/format';
 import { store } from '../../app/store';
 import { characterInfo } from '../../engine/data';
-import { currentPlayerId, readers } from '../../engine/game';
+import { useState } from 'preact/hooks';
+import { currentPlayerId, readers, victoryBlockers } from '../../engine/game';
 import type { TimeOfDay } from '../../engine/types';
 import { Divider, Emblem, Star } from '../components/Art';
 import { Segmented, useConfirm } from '../components/Controls';
@@ -11,6 +12,7 @@ export function Table() {
   const app = useApp();
   const g = app.game;
   const [dialog, ask] = useConfirm();
+  const [revealRecent, setRevealRecent] = useState(false);
   const cur = currentPlayerId(g);
   const p = cur ? g.players[cur] : undefined;
   if (!cur || !p) return null;
@@ -28,7 +30,7 @@ export function Table() {
 
   const undo = async () => {
     if (!lastEvent || lastEvent.type === 'gameStarted') return;
-    const d = describeEvent(lastEvent, g);
+    const d = describeEvent(lastEvent, g, false);
     if (!(await ask({ title: 'Undo the last action?', body: `${d.who ? `${d.who}: ` : ''}${d.text}${d.paragraph ? ` (paragraph ${d.paragraph})` : ''}`, confirm: 'Undo' }))) return;
     store.undo();
     store.toast('Undone');
@@ -37,16 +39,28 @@ export function Table() {
     if (!(await ask({ title: `Skip ${p.name}'s turn?`, body: 'Use this for a missed turn. The next traveller takes over.', confirm: 'Skip turn' }))) return;
     store.push({ type: 'turnSkipped', playerId: cur });
   };
+  const blockers = victoryBlockers(p);
   const declare = async () => {
     if (
       !(await ask({
         title: `${p.name} declares victory?`,
-        body: 'Only in Baghdad, with the Destiny and Story the game requires. Every other traveller then has one more turn.',
+        body: (
+          <>
+            <p>Check at the table first (rulebook, Game End):</p>
+            <ul class="checklist">
+              <li>{p.name} is in Baghdad and survived this turn's encounter there.</li>
+              <li>{p.name} has the Destiny and Story Points of the secret goal.</li>
+              <li>No status card forbids winning (for example On Pilgrimage or Under Geas, which the companion does not track).</li>
+            </ul>
+            <p>Every other traveller then has one last turn.</p>
+          </>
+        ),
         confirm: 'Declare victory',
       }))
     )
       return;
-    store.push({ type: 'victoryDeclared', playerId: cur });
+    const err = store.push({ type: 'victoryDeclared', playerId: cur });
+    if (err) store.toast(`Cannot declare victory: ${err}`);
   };
 
   return (
@@ -113,11 +127,18 @@ export function Table() {
           })}
           {recent.length > 0 && (
             <section class="recent panel" aria-label="Recent paragraphs">
-              <h3>Recent paragraphs</h3>
+              <div class="recent-head">
+                <h3>Recent paragraphs</h3>
+                <button class="btn btn-small btn-ghost" aria-pressed={revealRecent} onClick={() => setRevealRecent(!revealRecent)} data-testid="reveal-recent">
+                  {revealRecent ? 'Hide numbers' : 'Show numbers'}
+                </button>
+              </div>
               <ol>
                 {recent.map(({ id, r }) => (
                   <li key={id}>
-                    <span class="recent-para">{r.final}</span>
+                    <span class="recent-para" aria-label={revealRecent ? `Paragraph ${r.final}` : 'Paragraph hidden'}>
+                      {revealRecent ? r.final : '•••'}
+                    </span>
                     <span class="recent-text">
                       <b>{playerName(g, r.playerId)}</b>
                       <small>{r.subject ? `${r.subject.label}${r.reaction ? ` · ${r.reaction}` : ''}` : r.sourceLabel}</small>
@@ -183,16 +204,21 @@ export function Table() {
             </button>
           </div>
           <div class="turn-more">
-            <button class="btn" onClick={() => store.go('city')} data-testid="play-city">
+            <button class="btn" onClick={() => store.go('city')} disabled={g.gameOver} data-testid="play-city">
               Play a city card
             </button>
             <button class="btn" onClick={skip} disabled={g.gameOver} data-testid="skip-turn">
               Skip turn
             </button>
-            <button class="btn" onClick={declare} disabled={!!g.finalRound} data-testid="declare-victory">
+            <button class="btn" onClick={declare} disabled={!!g.finalRound || blockers.length > 0} aria-describedby={blockers.length ? 'victory-why' : undefined} data-testid="declare-victory">
               Declare victory
             </button>
           </div>
+          {!g.finalRound && blockers.length > 0 && (
+            <p class="hint" id="victory-why" data-testid="victory-why">
+              {p.name} cannot declare victory: {blockers.join('; ')}.
+            </p>
+          )}
         </section>
       </div>
       {dialog}

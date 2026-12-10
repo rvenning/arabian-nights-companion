@@ -46,10 +46,6 @@ export function reactionMenu(subject: Subject, ctx: ReactionContext): ReactionMe
       o.available = false;
       o.reasons.push('Not offered on this line of the matrix');
     }
-    if (ctx.rejected.includes(reaction)) {
-      o.available = false;
-      o.reasons.push('Already rejected this encounter (Determined)');
-    }
     if (reaction === COURT && o.available) {
       if (subject.mustCourt) {
         o.forced = true;
@@ -73,6 +69,8 @@ export function reactionMenu(subject: Subject, ctx: ReactionContext): ReactionMe
     return o;
   });
 
+  // Compulsory reactions are worked out before Determined rejections: rejecting a compulsory
+  // reaction never frees the other reactions (Determined needs a *different* legal reaction).
   // Envious: in any encounter where Rob is a possible reaction, you must choose it.
   const rob = options.find((o) => o.reaction === ROB);
   if (ctx.conditions.envious && rob?.available) {
@@ -93,6 +91,11 @@ export function reactionMenu(subject: Subject, ctx: ReactionContext): ReactionMe
       o.reasons.push('A status forces another reaction');
     }
     notes.push(`${forced.map((f) => f.reasons[0]).join(' and ')} — both are compulsory. Agree at the table which applies (the Golden Rule).`);
+  }
+
+  for (const o of options) if (ctx.rejected.includes(o.reaction)) {
+    if (o.available) o.available = false;
+    o.reasons.push('Already rejected this encounter (Determined)');
   }
 
   if (ctx.conditions.insane) notes.push('Insane: another player chooses this reaction for you.');

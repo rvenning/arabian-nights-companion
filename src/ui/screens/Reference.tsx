@@ -12,6 +12,8 @@ type Tab = 'charts' | 'matrices' | 'places' | 'statuses' | 'errata' | 'about';
 export function Reference() {
   const app = useApp();
   const [tab, setTab] = useState<Tab>('charts');
+  // One reveal for the whole Reference screen; it resets when the screen is left.
+  const [numbers, setNumbers] = useState(false);
   return (
     <main class="reference">
       <ScreenHeader title="Reference" subtitle="Charts, matrices, errata and sources" onBack={() => store.go(app.events.length ? 'table' : 'home')} backLabel={app.events.length ? 'Table' : 'Home'} />
@@ -31,10 +33,10 @@ export function Reference() {
       />
       <div class="ref-body">
         {tab === 'charts' && <Charts />}
-        {tab === 'matrices' && <Matrices />}
+        {tab === 'matrices' && <Matrices numbers={numbers} setNumbers={setNumbers} />}
         {tab === 'places' && <Places />}
         {tab === 'statuses' && <Statuses />}
-        {tab === 'errata' && <Errata />}
+        {tab === 'errata' && <Errata numbers={numbers} setNumbers={setNumbers} />}
         {tab === 'about' && <About />}
       </div>
     </main>
@@ -81,9 +83,13 @@ function Charts() {
   );
 }
 
-function Matrices() {
+interface Reveal {
+  numbers: boolean;
+  setNumbers: (v: boolean) => void;
+}
+
+function Matrices({ numbers, setNumbers }: Reveal) {
   const [id, setId] = useState<MatrixId>('A');
-  const [numbers, setNumbers] = useState(false);
   const m = getMatrix(id);
   return (
     <section class="panel">
@@ -183,32 +189,46 @@ function Statuses() {
   );
 }
 
-function Errata() {
+function Errata({ numbers, setNumbers }: Reveal) {
   const outcome = (id: string) => dataset.errata.log.find((l) => l.id === id)?.outcome;
   return (
     <section class="panel prose">
       <h2>Errata</h2>
       <p>Each correction is applied once, and only where the source still shows the printed value. Unconfirmed notes are shown as advice and never change a number.</p>
+      <Toggle on={numbers} onChange={setNumbers} testid="show-errata-numbers">
+        Show Reaction Matrix corrections (Matrix Reader)
+      </Toggle>
       <ul class="errata-list">
-        {dataset.errata.patches.map((p) => (
-          <li>
-            <span class={`badge ${p.status}`}>{p.status === 'official' ? 'Official' : 'Unconfirmed'}</span>
-            <b>
-              {String(p.printed ?? '—')} → {String(p.corrected)}
-            </b>
-            <span>{p.rationale}</span>
-            <small>
-              {p.source} · {p.printing} · confidence {p.confidence}
-              {outcome(p.id) ? ` · ${outcome(p.id)}` : ''}
-            </small>
-          </li>
-        ))}
+        {dataset.errata.patches.map((p) => {
+          // A corrected matrix cell is a paragraph number: hidden like the matrices themselves.
+          const hidden = p.target.kind === 'matrix-cell' && !numbers;
+          const t = p.target;
+          return (
+            <li>
+              <span class={`badge ${p.status}`}>{p.status === 'official' ? 'Official' : 'Unconfirmed'}</span>
+              {hidden && t.kind === 'matrix-cell' ? (
+                <b>
+                  Reaction Matrix {t.matrix}, {t.adjective}: {t.reaction}
+                </b>
+              ) : (
+                <b>
+                  {String(p.printed ?? '—')} → {String(p.corrected)}
+                </b>
+              )}
+              <span>{hidden ? 'One paragraph number on this line is corrected. The Matrix Reader can show it.' : p.rationale}</span>
+              <small>
+                {hidden ? 'Z-Man Games FAQ v1.0 · 2009 first printing (ZMG 7031)' : `${p.source} · ${p.printing}`} · confidence {p.confidence}
+                {outcome(p.id) ? ` · ${outcome(p.id)}` : ''}
+              </small>
+            </li>
+          );
+        })}
       </ul>
       <h3>Reward typos the Reader should know</h3>
       <ul class="errata-list">
         {dataset.errata.rewardTypos.map((t) => (
           <li>
-            <b>Paragraph {t.paragraph}</b> <span>{t.note}</span> <small>FAQ, page {t.page}</small>
+            <b>Paragraph {t.paragraph}</b> <span>{t.note}</span> <small>Z-Man FAQ v1.0, page 1 · Book of Tales page {t.page}</small>
           </li>
         ))}
       </ul>

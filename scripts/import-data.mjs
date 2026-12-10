@@ -19,6 +19,7 @@ const reportFile = path.join(root, 'docs/DATA_REPORT.md');
 const errata = JSON.parse(fs.readFileSync(path.join(root, 'data/errata.json'), 'utf8'));
 const adjudications = JSON.parse(fs.readFileSync(path.join(root, 'data/chart-adjudications.json'), 'utf8')).entries;
 const nounTable = JSON.parse(fs.readFileSync(path.join(root, 'data/nouns.json'), 'utf8')).nouns;
+const cityCorrections = JSON.parse(fs.readFileSync(path.join(root, 'data/city-corrections.json'), 'utf8')).corrections;
 
 const problems = [];
 const notes = [];
@@ -77,6 +78,28 @@ const matrices = rawMatrices.map((m) => {
 });
 const matrixById = new Map(matrices.map((m) => [m.id, m]));
 const findRow = (matrixId, adjective) => matrixById.get(matrixId)?.rows.find((r) => key(r.adjective) === key(adjective));
+
+// ---------------------------------------------------------------- errata: manifest checks
+// Every patch must have a unique id, and no two patches may change the same thing; otherwise a
+// patch could be "applied" and then logged a second time as already corrected.
+const errataTarget = (t) => JSON.stringify(t.kind === 'matrix-cell' ? [t.kind, t.matrix, key(t.adjective), t.reaction] : t.kind === 'chart-entry' ? [t.kind, t.chart, t.roll, t.field] : [t.kind, t.paragraph ?? null]);
+{
+  const ids = new Set();
+  const targets = new Map();
+  for (const p of errata.patches) {
+    if (ids.has(p.id)) fail(`Errata manifest: duplicate patch id ${p.id}`);
+    ids.add(p.id);
+    if (p.target.kind === 'matrix-cell' || p.target.kind === 'chart-entry') {
+      const t = errataTarget(p.target);
+      if (targets.has(t)) fail(`Errata manifest: ${p.id} and ${targets.get(t)} change the same ${p.target.kind}`);
+      targets.set(t, p.id);
+    }
+  }
+}
+if (problems.length) {
+  console.error(`\nImport FAILED with ${problems.length} problem(s):\n - ` + problems.join('\n - '));
+  process.exit(1);
+}
 
 // ---------------------------------------------------------------- errata (matrix cells)
 const errataLog = [];
@@ -251,6 +274,27 @@ function parseCityResult(text, cardName, index) {
   }
   return out;
 }
+// City card wording corrected from pictures of printed cards (data/city-corrections.json).
+const cityCorrectionLog = [];
+{
+  const ids = new Set();
+  const targets = new Set();
+  for (const k of cityCorrections) {
+    if (ids.has(k.id)) fail(`City correction: duplicate id ${k.id}`);
+    if (targets.has(`${k.card}/${k.face}`)) fail(`City correction: ${k.card} result ${k.face} corrected twice`);
+    ids.add(k.id);
+    targets.add(`${k.card}/${k.face}`);
+    const res = rawCards.cityResults.get(k.card);
+    const current = res?.results[k.face - 1];
+    if (current === undefined) { fail(`City correction ${k.id}: ${k.card} result ${k.face} not found`); continue; }
+    if (current === k.sourceText) {
+      res.results[k.face - 1] = k.corrected;
+      cityCorrectionLog.push({ id: k.id, outcome: 'applied' });
+    } else if (current === k.corrected) {
+      cityCorrectionLog.push({ id: k.id, outcome: 'already-corrected-in-source' });
+    } else fail(`City correction ${k.id}: source holds '${current}', expected '${k.sourceText}' or '${k.corrected}'`);
+  }
+}
 const cityCards = rawCards.city.map((c) => {
   const res = rawCards.cityResults.get(c.name);
   if (!res) fail(`City card ${c.name}: no results row`);
@@ -329,6 +373,7 @@ const dataset = {
   cards: { character: characterCards, terrain: terrainCards, city: cityCards },
   placesOfPower,
   errata: { patches: errata.patches, log: errataLog, rewardTypos: errata.rewardTypos.entries },
+  cityCorrections: cityCorrections.map((k) => ({ ...k, outcome: cityCorrectionLog.find((l) => l.id === k.id)?.outcome })),
 };
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify(dataset, null, 1) + '\n');
@@ -356,6 +401,9 @@ for (const p of errata.patches) {
   const log = errataLog.find((l) => l.id === p.id);
   lines.push(`| ${p.id} | ${p.status} | ${p.printed ?? '—'} → ${p.corrected} | ${log?.outcome ?? '—'} |`);
 }
+lines.push('', '## City card wording', '', 'Corrected from a picture of the printed card; the spreadsheet shorthand loses the scope of these awards.', '', '| Card/result | Spreadsheet | Printed card | Evidence | Outcome |', '|---|---|---|---|---|');
+for (const k of cityCorrections) lines.push(`| ${k.card}/${k.face} | ${k.sourceText} | ${k.corrected} | ${k.evidence} | ${cityCorrectionLog.find((l) => l.id === k.id)?.outcome ?? '—'} |`);
+lines.push('', 'Other city cards use the same shorthand ("lose any status", "Upgrade any skill") and have not been checked against a picture of the card: Balts/2, Gaya/5, Leon/4 and Rome/5 (how many statuses), Su-Chou/2 (Talent to Master). The companion shows those as transcribed.');
 lines.push('', '## Normalisations', '');
 lines.push(`- Matrix N rows renamed to the terrain-card names: ${Object.entries(PLACE_CANON).map(([a, b]) => `${a} → ${b}`).join('; ')}.`);
 lines.push('- "All-powerful" → "All-Powerful"; "Selpuchre of Solomon" → "Sepulchre of Solomon"; back-ticks in \'Efreet names → apostrophes.');

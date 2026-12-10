@@ -11,6 +11,14 @@ import { Settings } from './ui/screens/Settings';
 import { Setup } from './ui/screens/Setup';
 import { Table } from './ui/screens/Table';
 
+function downloadText(text: string, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export function App() {
   const app = useApp();
   const reduced = useReducedMotion();
@@ -32,9 +40,20 @@ export function App() {
       {app.recovery && (
         <div class="banner banner-ruby" role="alert">
           {app.recovery}
-          <button class="btn btn-small" onClick={() => store.dismissRecovery()}>
-            OK
-          </button>
+          {app.heldRaw !== null ? (
+            <>
+              <button class="btn btn-small" onClick={() => downloadText(app.heldRaw!, `arabian-nights-unreadable-${new Date().toISOString().slice(0, 10)}.json`)} data-testid="download-unreadable">
+                Download it
+              </button>
+              <button class="btn btn-small" onClick={() => store.releaseHeld()} data-testid="discard-unreadable">
+                Discard it and save again
+              </button>
+            </>
+          ) : (
+            <button class="btn btn-small" onClick={() => store.dismissRecovery()}>
+              OK
+            </button>
+          )}
         </div>
       )}
       {screen === 'home' && <Home />}
